@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PwmControl;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.ServoImplEx;
@@ -42,14 +43,16 @@ public class TurretTesting extends LinearOpMode {
         final double TICKS_PER_REV = 28.0;
 
         // Controlled Slow Speeds for Motors
-        final double INTAKE_SET_POWER = 0.40;          // Slow constant speed for intake motor
-        final double TRANSFER_MOTOR_POWER = 0.40;      // Slow constant speed for transfer wheel motor
+        final double INTAKE_SET_POWER = 0.50;          // Slow constant speed for intake motor
+        final double TRANSFER_MOTOR_POWER = 1.0;      // Slow constant speed for transfer wheel motor
 
         // Viper Slide Auto-Stop Limits
         final int SLIDE_MIN_TICKS = 0;
         final int SLIDE_MAX_TICKS = 2400;
 
         double currentServoPos = 0.50;
+
+
 
         // --- OG Turret Servo Hardware Setup ---
         ServoImplEx turretServoOne = hardwareMap.get(ServoImplEx.class, "turretServoOne");
@@ -83,16 +86,10 @@ public class TurretTesting extends LinearOpMode {
         viperSlideMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         // Transfer Wheel Motor
-        DcMotor transferMotor = getHardware(DcMotor.class, "transferMotor");
-        if (transferMotor == null) {
-            transferMotor = getHardware(DcMotor.class, "transfer");
-        }
-        if (transferMotor == null) {
-            transferMotor = getHardware(DcMotor.class, "transferWheel");
-        }
-        if (transferMotor != null) {
-            transferMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        }
+        DcMotor transferMotor = getHardware(DcMotor.class, "transfer");
+        transferMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        //transferMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+
 
         // --- Servos Setup ---
         // Servos A, B, and C
@@ -100,9 +97,9 @@ public class TurretTesting extends LinearOpMode {
         Servo servoB = getHardware(Servo.class, "servoB");
         Servo servoC = getHardware(Servo.class, "servoC");
 
-        if (servoA != null) servoA.setPosition(0.5);
-        if (servoB != null) servoB.setPosition(0.5);
-        if (servoC != null) servoC.setPosition(0.5);
+        if (servoA != null) servoA.setPosition(1.0);
+        if (servoB != null) servoB.setPosition(1.0);
+        if (servoC != null) servoC.setPosition(1.0);
 
         // Pollen Bar Servo
         Servo pollenBar = getHardware(Servo.class, "pollenBar");
@@ -156,7 +153,7 @@ public class TurretTesting extends LinearOpMode {
             // --- Left Bumper -> Servo A ONLY (0.5 to 1.0) ---
             boolean leftBumperPressed = gamepad1.left_bumper || gamepad2.left_bumper;
             if (servoA != null) {
-                servoA.setPosition(leftBumperPressed ? 1.0 : 0.5);
+                servoA.setPosition(leftBumperPressed ? 0.5 : -1.0);
             }
 
             // --- Bottom Button (A Button) -> Pollen Bar Toggle ONLY ---
@@ -183,21 +180,17 @@ public class TurretTesting extends LinearOpMode {
             }
             viperSlideMotor.setPower(slidePower);
 
-            // --- OG Turret Servo Control (D-Pad Left / Right) ---
-            double turretDir = 0.0;
+            // --- Turret Servo Control (Fast when held, Immediate Stop 0.50 when released) ---
             if (gamepad1.dpad_left || gamepad2.dpad_left) {
-                turretDir = -1.0;
+                currentServoPos = SERVO_MIN; // Fast Left (0.214)
             } else if (gamepad1.dpad_right || gamepad2.dpad_right) {
-                turretDir = 1.0;
+                currentServoPos = SERVO_MAX; // Fast Right (0.786)
+            } else {
+                currentServoPos = 0.50;      // Neutral Stop (0.50)
             }
 
-            if (Math.abs(turretDir) > DEADBAND) {
-                currentServoPos += Math.signum(turretDir) * MAX_SERVO_SPEED * dt;
-                currentServoPos = Range.clip(currentServoPos, SERVO_MIN, SERVO_MAX);
-
-                turretServoOne.setPosition(currentServoPos);
-                turretServoTwo.setPosition(currentServoPos);
-            }
+            turretServoOne.setPosition(currentServoPos);
+            turretServoTwo.setPosition(currentServoPos);
 
             // --- Telemetry ---
             double currentAngleDeg = (currentServoPos - 0.50) * 630.0;
